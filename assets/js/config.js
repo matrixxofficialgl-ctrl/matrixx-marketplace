@@ -3,7 +3,15 @@
  * Single source of truth for the API base, brand registry and navigation.
  */
 
+/**
+ * API hosts, tried in order.
+ * "same-origin" resolves to the Cloudflare Pages Function proxy at /api,
+ * which forwards to the central Matrixx backend without a cross-origin
+ * request. It is preferred because it works on any hostname. The direct
+ * worker hosts are the fallback when no proxy is deployed.
+ */
 export const API_CANDIDATES = [
+  "same-origin",
   "https://matrixx-marketplace-api-staging.matrixxglobalstaging.workers.dev",
   "https://matrixx-marketplace-api.matrixxglobalstaging.workers.dev",
 ];

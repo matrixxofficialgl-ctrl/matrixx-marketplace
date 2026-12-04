@@ -22,22 +22,33 @@ export function getApiBase() {
   return apiBase;
 }
 
-/** Probe candidate hosts once; keep the first that answers /health. */
+function urlFor(base, path) {
+  return base === "same-origin" ? path : base + path;
+}
+
+/**
+ * Probe candidate hosts once and keep the first that answers /health with a
+ * JSON body. A same-origin probe that returns the SPA shell is rejected, so
+ * a static host without the proxy falls through to a direct worker host.
+ */
 export async function resolveApiBase() {
   if (apiBase) return apiBase;
   if (resolving) return resolving;
   resolving = (async () => {
     for (const candidate of API_CANDIDATES) {
       try {
-        const res = await fetch(candidate + "/health", {
+        const res = await fetch(urlFor(candidate, "/health"), {
           headers: { accept: "application/json" },
           signal: AbortSignal.timeout(6000),
         });
-        if (res.ok) {
-          apiBase = candidate;
-          localStorage.setItem(API_BASE_KEY, candidate);
-          return candidate;
-        }
+        if (!res.ok) continue;
+        const type = res.headers.get("content-type") || "";
+        if (!type.includes("application/json")) continue;
+        const data = await res.json();
+        if (!data || !data.service) continue;
+        apiBase = candidate;
+        localStorage.setItem(API_BASE_KEY, candidate);
+        return candidate;
       } catch (e) {
         /* try the next candidate */
       }
@@ -78,7 +89,7 @@ export async function api(path, options = {}) {
 
   let res;
   try {
-    res = await fetch(base + path, init);
+    res = await fetch(urlFor(base, path), init);
   } catch (e) {
     throw new ApiError("Network request failed. Check your connection.", { code: "network" });
   }
